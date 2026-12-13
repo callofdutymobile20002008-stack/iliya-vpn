@@ -1,8 +1,6 @@
-name: Build ILIYA VPN APK
+name: Build ILIYA VPN Clean APK
 
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -12,37 +10,40 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: دریافت کد پروژه
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: نصب جاوا
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: آماده‌سازی Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: دریافت هسته رسمی Xray برای اندروید
+      - name: Build minimal APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Verify APK signature and package metadata
         run: |
-          mkdir -p app/libs
-          curl -fL --retry 3 \
-            https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar \
-            -o app/libs/libv2ray.aar
-          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" | sha256sum -c -
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          "$AAPT" dump badging "$APK" | head -n 8
+          sha256sum "$APK"
+          ls -lh "$APK"
 
-      - name: ساخت نسخه آزمایشی
-        run: gradle :app:assembleDebug
-
-      - name: بارگذاری APK به عنوان فایل مستقیم انتشار
+      - name: Publish direct APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3-build${{ github.run_number }}
-          name: ILIYA VPN 1.3 (Build ${{ github.run_number }})
-          body: نسخه آزمایشی ILIYA VPN 1.3
+          tag_name: clean-v2.0-build${{ github.run_number }}
+          name: ILIYA VPN Clean 2.0 (Build ${{ github.run_number }})
+          body: نسخه کاملاً ساده و تمیز برای آزمایش نصب؛ فعلاً بدون موتور اتصال VPN.
           prerelease: true
           make_latest: false
-          files: app/build/outputs/apk/debug/*.apk
+          files: app/build/outputs/apk/debug/app-debug.apk
