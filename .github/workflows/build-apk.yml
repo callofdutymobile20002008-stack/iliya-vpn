@@ -1,8 +1,8 @@
-name: Build ILIYA VPN Clean APK
+name: Build ILIYA VPN Signed APK
 
 on:
   push:
-    branches: [ "main", "clean-install-rebuild" ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -26,12 +26,30 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build minimal APK
-        run: gradle :app:assembleDebug --no-daemon
+      - name: Prepare permanent signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/iliya-release.jks"
+          test -s "$RUNNER_TEMP/iliya-release.jks"
+          echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/iliya-release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        run: gradle :app:assembleRelease --no-daemon
 
       - name: Verify APK signature and package metadata
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -n 1)"
@@ -43,9 +61,9 @@ jobs:
       - name: Publish direct APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: clean-v2.0-build${{ github.run_number }}
-          name: ILIYA VPN Clean 2.0 (Build ${{ github.run_number }})
-          body: نسخه کاملاً ساده و تمیز برای آزمایش نصب؛ فعلاً بدون موتور اتصال VPN.
-          prerelease: true
-          make_latest: false
-          files: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: stable-v2.1-build${{ github.run_number }}
+          name: ILIYA VPN 2.1 (Stable Signing) - Build ${{ github.run_number }}
+          body: نسخه پایدار با کلید امضای دائمی؛ این نسخه پایه آپدیت‌های بعدی است. فعلاً بدون موتور اتصال VPN.
+          prerelease: false
+          make_latest: true
+          files: app/build/outputs/apk/release/app-release.apk
