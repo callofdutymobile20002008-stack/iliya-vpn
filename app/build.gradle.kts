@@ -14,9 +14,13 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "1.2"
+        // Redmi Note 14 4G uses 64-bit ARM; omit unused native ABIs.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
-    // Redmi Note 14 4G uses 64-bit ARM; package only its native ABI to avoid bundling unused x86/32-bit libraries.\n    defaultConfig {\n        ndk {\n            abiFilters += listOf("arm64-v8a")\n        }\n    }\n\n    compileOptions {
+    compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
@@ -40,10 +44,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
 
-    // Official WireGuard tunnel library
     implementation("com.wireguard.android:tunnel:1.0.20260102")
-
-    // Official AndroidLibXrayLite AAR is downloaded and checksum-verified in CI.
     implementation(files("libs/libv2ray.aar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
