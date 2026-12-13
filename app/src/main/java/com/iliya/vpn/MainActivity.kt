@@ -149,11 +149,11 @@ class MainActivity : ComponentActivity() {
         val hasRouting = root.has("routing")
         val details = buildString {
             append("ورودی‌ها: ${inbounds.length()}  •  خروجی‌ها: ${outbounds.length()}")
-            append("\\nAether: ")
+            append("\nAether: ")
             append(if (hasAether) "در فایل تعریف شده" else "تعریف نشده")
-            append("\\nقوانین مسیریابی: ")
+            append("\nقوانین مسیریابی: ")
             append(if (hasRouting) "موجود" else "وجود ندارد")
-            append("\\nاین فایل فقط وارد و بررسی می‌شود؛ برای اجرای تونل به هسته سازگار نیاز است.")
+            append("\nاین فایل فقط وارد و بررسی می‌شود؛ برای اجرای تونل به هسته سازگار نیاز است.")
         }
 
         return ConfigSummary(
