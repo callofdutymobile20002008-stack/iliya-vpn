@@ -12,8 +12,8 @@ android {
         applicationId = "com.iliya.vpn"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     compileOptions {
@@ -24,6 +24,12 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 
@@ -36,5 +42,8 @@ dependencies {
 
     // Official WireGuard tunnel library
     implementation("com.wireguard.android:tunnel:1.0.20260102")
+
+    // Official AndroidLibXrayLite AAR is downloaded and checksum-verified in CI.
+    implementation(files("libs/libv2ray.aar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
