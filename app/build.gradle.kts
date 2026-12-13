@@ -12,12 +12,8 @@ android {
         applicationId = "com.iliya.vpn"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
-        // Redmi Note 14 4G uses 64-bit ARM; omit unused native ABIs.
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
+        versionCode = 4
+        versionName = "1.3"
     }
 
     compileOptions {
@@ -30,9 +26,10 @@ android {
         compose = true
     }
 
+    // Package native libraries in the APK in the broadly compatible legacy mode.
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
         }
     }
 }
