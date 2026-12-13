@@ -5,6 +5,9 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,9 +37,12 @@ jobs:
       - name: ساخت نسخه آزمایشی
         run: gradle :app:assembleDebug
 
-      - name: بارگذاری فایل APK
-        uses: actions/upload-artifact@v4
+      - name: بارگذاری APK به عنوان فایل مستقیم انتشار
+        uses: softprops/action-gh-release@v2
         with:
-          name: iliya-vpn-debug
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          tag_name: v1.2-build${{ github.run_number }}
+          name: ILIYA VPN 1.2 (Build ${{ github.run_number }})
+          body: نسخه آزمایشی ILIYA VPN 1.2
+          prerelease: true
+          make_latest: false
+          files: app/build/outputs/apk/debug/*.apk
