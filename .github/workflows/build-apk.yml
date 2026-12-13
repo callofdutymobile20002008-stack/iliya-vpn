@@ -23,6 +23,14 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: دریافت هسته رسمی Xray برای اندروید
+        run: |
+          mkdir -p app/libs
+          curl -fL --retry 3 \
+            https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar \
+            -o app/libs/libv2ray.aar
+          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" | sha256sum -c -
+
       - name: ساخت نسخه آزمایشی
         run: gradle :app:assembleDebug
 
