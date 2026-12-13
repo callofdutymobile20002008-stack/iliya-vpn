@@ -1,7 +1,12 @@
 package com.iliya.vpn
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
@@ -34,10 +39,18 @@ import com.wireguard.config.Config
 
 class MainActivity : ComponentActivity() {
     private var wireGuardConfigText: String? = null
+    private var xrayConfigText: String? = null
     private var selectedSummary by mutableStateOf<ConfigSummary?>(null)
     private var statusText by mutableStateOf("هنوز کانفیگی انتخاب نشده است.")
     private var backend: GoBackend? = null
     private val tunnel = WgTunnel()
+
+    private val statusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            statusText = intent?.getStringExtra(XrayVpnService.EXTRA_STATUS)
+                ?: statusText
+        }
+    }
 
     private val configPicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -49,7 +62,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
-            connectWireGuard()
+            if (xrayConfigText != null) startXray() else connectWireGuard()
         } else {
             statusText = "اجازه اتصال VPN داده نشد."
         }
@@ -57,6 +70,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val filter = IntentFilter(XrayVpnService.ACTION_STATUS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(statusReceiver, filter)
+        }
         setContent {
             MaterialTheme {
                 Surface(
@@ -68,11 +88,7 @@ class MainActivity : ComponentActivity() {
                         status = statusText,
                         onPickConfig = {
                             configPicker.launch(
-                                arrayOf(
-                                    "application/json",
-                                    "text/*",
-                                    "application/octet-stream"
-                                )
+                                arrayOf("application/json", "text/*", "application/octet-stream")
                             )
                         },
                         onConnect = { requestVpnPermission() },
@@ -83,6 +99,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        unregisterReceiver(statusReceiver)
+        super.onDestroy()
+    }
+
     private fun loadConfig(uri: Uri) {
         try {
             val text = contentResolver.openInputStream(uri)
@@ -90,22 +111,23 @@ class MainActivity : ComponentActivity() {
                 ?.use { it.readText() }
                 ?: throw IllegalStateException("امکان خواندن فایل وجود ندارد")
 
-            val trimmed = text.trimStart()
-            if (trimmed.startsWith("{")) {
+            if (text.trimStart().startsWith("{")) {
                 val summary = summarizeXrayJson(uri, text)
                 wireGuardConfigText = null
+                xrayConfigText = text
                 selectedSummary = summary
-                statusText = "فایل JSON خوانده و ساختار اصلی آن بررسی شد؛ اجرای این نوع کانفیگ هنوز فعال نیست."
+                statusText = "کانفیگ Xray آماده اجراست؛ بخش Aether جداگانه اجرا نمی‌شود."
             } else {
-                val config = Config.parse(text.byteInputStream())
+                Config.parse(text.byteInputStream())
                 val summary = summarizeWireGuard(uri, text)
-                // Keep only a successfully parsed WireGuard configuration.
                 wireGuardConfigText = text
+                xrayConfigText = null
                 selectedSummary = summary
                 statusText = "کانفیگ WireGuard معتبر است و برای اتصال آماده است."
             }
         } catch (error: Exception) {
             wireGuardConfigText = null
+            xrayConfigText = null
             selectedSummary = null
             statusText = error.message ?: "ساختار فایل کانفیگ معتبر نیست."
         }
@@ -116,15 +138,12 @@ class MainActivity : ComponentActivity() {
             text.contains("[Peer]", ignoreCase = true)) {
             "ساختار فایل WireGuard کامل نیست."
         }
-
         val endpoint = text.lineSequence()
             .firstOrNull { it.trim().startsWith("Endpoint =", ignoreCase = true) }
             ?.substringAfter("=")?.trim().orEmpty()
-
         val dns = text.lineSequence()
             .firstOrNull { it.trim().startsWith("DNS =", ignoreCase = true) }
             ?.substringAfter("=")?.trim().orEmpty()
-
         return ConfigSummary(
             fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "فایل کانفیگ",
             type = "WireGuard",
@@ -140,7 +159,6 @@ class MainActivity : ComponentActivity() {
             ?: throw IllegalArgumentException("بخش inbounds در فایل JSON پیدا نشد.")
         val outbounds = root.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("بخش outbounds در فایل JSON پیدا نشد.")
-
         require(inbounds.length() > 0) { "فهرست inbounds خالی است." }
         require(outbounds.length() > 0) { "فهرست outbounds خالی است." }
 
@@ -150,31 +168,46 @@ class MainActivity : ComponentActivity() {
         val details = buildString {
             append("ورودی‌ها: ${inbounds.length()}  •  خروجی‌ها: ${outbounds.length()}")
             append("\nAether: ")
-            append(if (hasAether) "در فایل تعریف شده" else "تعریف نشده")
+            append(if (hasAether) "در فایل تعریف شده؛ اجرای آن فعال نیست" else "تعریف نشده")
             append("\nقوانین مسیریابی: ")
             append(if (hasRouting) "موجود" else "وجود ندارد")
-            append("\nاین فایل فقط وارد و بررسی می‌شود؛ برای اجرای تونل به هسته سازگار نیاز است.")
+            append("\nهسته Xray برای اجرای تونل به فایل اضافه شده است.")
         }
-
         return ConfigSummary(
             fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "فایل JSON",
             type = if (hasAether) "Xray JSON + Aether" else "Xray JSON",
             server = remarks,
             details = details,
-            canConnect = false
+            canConnect = true
         )
     }
 
     private fun requestVpnPermission() {
-        if (wireGuardConfigText == null) {
-            statusText = "برای اتصال فعلی، یک فایل WireGuard معتبر انتخاب کن. اجرای JSON هنوز در این نسخه فعال نیست."
+        if (wireGuardConfigText == null && xrayConfigText == null) {
+            statusText = "اول یک فایل JSON یا WireGuard معتبر انتخاب کن."
             return
         }
         val intent = VpnService.prepare(this)
         if (intent != null) {
             vpnPermission.launch(intent)
         } else {
-            connectWireGuard()
+            if (xrayConfigText != null) startXray() else connectWireGuard()
+        }
+    }
+
+    private fun startXray() {
+        val config = xrayConfigText ?: return
+        getSharedPreferences(XrayVpnService.PREFS, MODE_PRIVATE)
+            .edit()
+            .putString(XrayVpnService.KEY_CONFIG, config)
+            .apply()
+        val intent = Intent(this, XrayVpnService::class.java)
+            .setAction(XrayVpnService.ACTION_START)
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            statusText = "درخواست اجرای Xray ارسال شد؛ منتظر نتیجه اتصال..."
+        } catch (error: Exception) {
+            statusText = "شروع سرویس ناموفق بود: ${error.message ?: "خطای نامشخص"}"
         }
     }
 
@@ -184,12 +217,10 @@ class MainActivity : ComponentActivity() {
         Thread {
             try {
                 val config = Config.parse(text.byteInputStream())
-                val activeBackend = backend ?: GoBackend(applicationContext).also {
-                    backend = it
-                }
+                val activeBackend = backend ?: GoBackend(applicationContext).also { backend = it }
                 activeBackend.setState(tunnel, Tunnel.State.UP, config)
                 runOnUiThread {
-                    statusText = "تونل WireGuard فعال شد؛ برقراری ارتباط با سرور هنوز باید تأیید شود."
+                    statusText = "تونل WireGuard فعال شد؛ ارتباط با سرور باید جداگانه آزمایش شود."
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -200,12 +231,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun disconnectTunnel() {
-        val activeBackend = backend
-        if (activeBackend == null) {
-            statusText = "اتصال WireGuard فعالی برای قطع‌کردن وجود ندارد."
+        if (xrayConfigText != null || getSharedPreferences(XrayVpnService.PREFS, MODE_PRIVATE)
+                .getBoolean(XrayVpnService.KEY_XRAY_WAS_USED, false)) {
+            val intent = Intent(this, XrayVpnService::class.java)
+                .setAction(XrayVpnService.ACTION_STOP)
+            startService(intent)
+            statusText = "درخواست قطع اتصال Xray ارسال شد."
             return
         }
-        statusText = "در حال قطع اتصال..."
+        val activeBackend = backend
+        if (activeBackend == null) {
+            statusText = "اتصال فعالی برای قطع‌کردن وجود ندارد."
+            return
+        }
+        statusText = "در حال قطع اتصال WireGuard..."
         Thread {
             try {
                 activeBackend.setState(tunnel, Tunnel.State.DOWN, null)
@@ -236,9 +275,7 @@ private fun IliyaVpnScreen(
     onDisconnect: () -> Unit
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(22.dp),
+        modifier = Modifier.fillMaxSize().padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -250,13 +287,10 @@ private fun IliyaVpnScreen(
         Spacer(modifier = Modifier.height(8.dp))
         Text("مدیریت کانفیگ‌های اتصال", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(28.dp))
-
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text("وضعیت اتصال")
@@ -270,14 +304,10 @@ private fun IliyaVpnScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(config.details, style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "کلیدهای خصوصی در صفحه نمایش داده نمی‌شوند.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("کلیدهای خصوصی در صفحه نمایش داده نمی‌شوند.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-
         Spacer(modifier = Modifier.height(22.dp))
         Button(onClick = onPickConfig, modifier = Modifier.fillMaxWidth()) {
             Text("انتخاب فایل کانفیگ (JSON / WireGuard)")
@@ -288,15 +318,15 @@ private fun IliyaVpnScreen(
             enabled = summary?.canConnect == true,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("اتصال WireGuard")
+            Text("اتصال VPN")
         }
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedButton(onClick = onDisconnect, modifier = Modifier.fillMaxWidth()) {
-            Text("قطع اتصال WireGuard")
+            Text("قطع اتصال")
         }
         Spacer(modifier = Modifier.height(18.dp))
         Text(
-            "فایل JSON فعلاً قابل واردکردن و بررسی است؛ اجرای Xray/Aether در مرحله بعد اضافه می‌شود.",
+            "Xray از هسته رسمی استفاده می‌کند؛ فرمان Aether در این نسخه اجرا نمی‌شود.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
