@@ -2,7 +2,7 @@ name: Build ILIYA VPN Clean APK
 
 on:
   push:
-    branches: [ "clean-install-rebuild" ]
+    branches: [ "main", "clean-install-rebuild" ]
   workflow_dispatch:
 
 permissions:
