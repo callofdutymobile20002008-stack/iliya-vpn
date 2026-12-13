@@ -12,8 +12,25 @@ android {
         applicationId = "com.iliya.vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.0-clean"
+        versionCode = 6
+        versionName = "2.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+            storeFile = if (keystorePath.isNullOrBlank()) null else file(keystorePath)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
