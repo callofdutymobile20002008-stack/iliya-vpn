@@ -68,8 +68,8 @@ jobs:
       - name: Install libbox AAR
         run: |
           mkdir -p app/libs
-          test -s sing-box-source/libbox.aar
-          cp sing-box-source/libbox.aar app/libs/libbox.aar
+          test -s sing-box-source/build/ffi/libbox.aar
+          cp sing-box-source/build/ffi/libbox.aar app/libs/libbox.aar
           ls -lh app/libs/libbox.aar
 
       - name: Set up Gradle
