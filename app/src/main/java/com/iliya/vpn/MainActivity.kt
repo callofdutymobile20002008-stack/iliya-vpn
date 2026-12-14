@@ -269,7 +269,7 @@ class MainActivity : ComponentActivity() {
         return null
     }
 
-    private fun configDirectory() = File(filesDir, "configs")    private fun configDirectory() = File(filesDir, "configs")
+    private fun configDirectory() = File(filesDir, "configs")
 
     private fun validateConfig(raw: String): Pair<Boolean, String> {
         val value = raw.trim()
