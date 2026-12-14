@@ -96,7 +96,7 @@ class SingBoxVpnService : VpnService(), PlatformInterface, CommandServerHandler 
     }
 
     override fun onDestroy() {
-        runCatching { commandServer?.close() }
+        runCatching { commandServer?.goClose() }
         commandServer = null
         runCatching { tunDescriptor?.close() }
         tunDescriptor = null
