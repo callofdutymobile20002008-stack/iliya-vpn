@@ -12,8 +12,8 @@ android {
         applicationId = "com.iliya.vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "2.2"
     }
 
     signingConfigs {
@@ -38,9 +38,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures {
-        compose = true
-    }
+    buildFeatures { compose = true }
 }
 
 dependencies {

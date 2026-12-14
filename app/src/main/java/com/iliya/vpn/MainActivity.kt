@@ -1,40 +1,133 @@
 package com.iliya.vpn
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import org.json.JSONObject
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text("ILIYA VPN", fontSize = 30.sp)
-                        Text("Clean install test", modifier = Modifier.padding(top = 12.dp))
-                        Text(
-                            "If you can see this screen, the app installed and launched successfully.",
-                            modifier = Modifier.padding(top = 18.dp)
-                        )
+                var configText by remember { mutableStateOf("") }
+                var configName by remember { mutableStateOf("my-config") }
+                var message by remember { mutableStateOf("یک لینک یا فایل کانفیگ وارد کن.") }
+                var savedCount by remember { mutableIntStateOf(configDirectory().listFiles()?.size ?: 0) }
+
+                val picker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri: Uri? ->
+                    if (uri != null) {
+                        runCatching {
+                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("خواندن فایل ممکن نشد")
+                        }.onSuccess {
+                            configText = it
+                            message = "فایل دریافت شد؛ برای بررسی و ذخیره، دکمهٔ پایین را بزن."
+                        }.onFailure {
+                            message = "خطا در خواندن فایل: ${it.message}"
+                        }
                     }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("ILIYA VPN", style = MaterialTheme.typography.headlineMedium)
+                    Text("مدیریت کانفیگ‌ها • نسخه ۲.۲", style = MaterialTheme.typography.titleMedium)
+                    Text("فرمت‌های پشتیبانی‌شده: VLESS، VMess، Trojan، Shadowsocks، JSON و WireGuard")
+                    OutlinedTextField(
+                        value = configName,
+                        onValueChange = { configName = it },
+                        label = { Text("نام کانفیگ") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = configText,
+                        onValueChange = { configText = it },
+                        label = { Text("لینک یا متن کانفیگ") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 170.dp),
+                        minLines = 6
+                    )
+                    Button(
+                        onClick = { picker.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("انتخاب فایل کانفیگ") }
+                    Button(
+                        onClick = {
+                            val result = validateConfig(configText)
+                            if (result.first) {
+                                runCatching {
+                                    val safeName = configName.trim().replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                        .take(48).ifBlank { "config" }
+                                    configDirectory().mkdirs()
+                                    File(configDirectory(), "$safeName.txt").writeText(configText.trim())
+                                }.onSuccess {
+                                    savedCount = configDirectory().listFiles()?.size ?: 0
+                                    message = "کانفیگ معتبر شناسایی و ذخیره شد: ${result.second}"
+                                }.onFailure {
+                                    message = "ذخیره‌سازی ناموفق بود: ${it.message}"
+                                }
+                            } else {
+                                message = result.second
+                            }
+                        },
+                        enabled = configText.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("بررسی و ذخیره کانفیگ") }
+                    HorizontalDivider()
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                    Text("کانفیگ‌های ذخیره‌شده: $savedCount")
+                    Text(
+                        "توجه: این نسخه فقط واردکردن، تشخیص و ذخیرهٔ کانفیگ را انجام می‌دهد؛ موتور اتصال هنوز در حال ادغام است و اتصال واقعی فعال نیست.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
+    }
+
+    private fun configDirectory() = File(filesDir, "configs")
+
+    private fun validateConfig(raw: String): Pair<Boolean, String> {
+        val value = raw.trim()
+        if (value.isEmpty()) return false to "کانفیگ خالی است."
+        val lower = value.lowercase()
+        val schemes = listOf("vless://", "vmess://", "trojan://", "ss://")
+        if (schemes.any { lower.startsWith(it) }) {
+            return true to "لینک ${value.substringBefore("://").uppercase()}"
+        }
+        if (value.startsWith("{")) {
+            return try {
+                val json = JSONObject(value)
+                if (json.has("outbounds") || json.has("inbounds")) {
+                    true to "فایل JSON سازگار با ساختار sing-box/Xray (ساختار اولیه)"
+                } else false to "JSON است، اما بخش inbounds یا outbounds ندارد."
+            } catch (_: Exception) {
+                false to "ساختار JSON معتبر نیست."
+            }
+        }
+        if (lower.contains("[interface]") && lower.contains("[peer]")) {
+            val required = listOf("privatekey", "address", "publickey", "endpoint")
+            val missing = required.filterNot { Regex("(?im)^\\s*$it\\s*=").containsMatchIn(value) }
+            return if (missing.isEmpty()) true to "فایل WireGuard"
+            else false to "فایل WireGuard ناقص است؛ موارد لازم پیدا نشد: ${missing.joinToString()}"
+        }
+        return false to "فرمت شناسایی نشد. لینک‌های VLESS/VMess/Trojan/SS، JSON یا فایل WireGuard وارد کن."
     }
 }

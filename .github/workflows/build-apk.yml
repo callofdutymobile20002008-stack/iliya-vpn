@@ -61,9 +61,9 @@ jobs:
       - name: Publish direct APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: stable-v2.1-build${{ github.run_number }}
-          name: ILIYA VPN 2.1 (Stable Signing) - Build ${{ github.run_number }}
-          body: نسخه پایدار با کلید امضای دائمی؛ این نسخه پایه آپدیت‌های بعدی است. فعلاً بدون موتور اتصال VPN.
+          tag_name: stable-v2.2-build${{ github.run_number }}
+          name: ILIYA VPN 2.2 (Config Import) - Build ${{ github.run_number }}
+          body: نسخه ۲.۲؛ ورود، تشخیص اولیه و ذخیره کانفیگ‌ها. موتور اتصال واقعی هنوز در حال ادغام است.
           prerelease: false
           make_latest: true
           files: app/build/outputs/apk/release/app-release.apk
