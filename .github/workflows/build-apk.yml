@@ -111,9 +111,9 @@ jobs:
           "$ZIPALIGN" -c -P 16 -v 4 "$APK"
           echo "Checking APK signatures..."
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner-report.txt
-          # V1/JAR signing is optional for modern Android; require APK Signature Schemes v2 and v3.
-          grep -q "Verified using v2 scheme: true" apksigner-report.txt
-          grep -q "Verified using v3 scheme: true" apksigner-report.txt
+          # Match the exact wording emitted by current Android Build Tools.
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" apksigner-report.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" apksigner-report.txt
           echo "Checking package identity and version..."
           "$AAPT" dump badging "$APK" | tee badging.txt
           grep -F "package: name='com.iliya.vpn' versionCode='12' versionName='2.4.2'" badging.txt
