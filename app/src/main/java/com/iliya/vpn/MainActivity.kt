@@ -2,6 +2,7 @@ package com.iliya.vpn
 
 import android.net.Uri
 import android.content.Intent
+import android.content.ClipboardManager
 import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -78,14 +79,35 @@ class MainActivity : ComponentActivity() {
                     OutlinedTextField(
                         value = configText,
                         onValueChange = { configText = it },
-                        label = { Text("لینک یا متن کانفیگ") },
+                        label = { Text("لینک یا متن کانفیگ را وارد کن") },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 170.dp),
                         minLines = 6
                     )
-                    Button(
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            val copiedText = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString().orEmpty()
+                            if (copiedText.isBlank()) {
+                                message = "متنی در کلیپ‌بورد پیدا نشد؛ اول لینک کانفیگ را کپی کن."
+                            } else {
+                                configText = copiedText.trim()
+                                message = "متن از کلیپ‌بورد وارد شد؛ حالا می‌توانی آن را بررسی و ذخیره کنی."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("چسباندن لینک از کلیپ‌بورد") }
+                    OutlinedButton(
                         onClick = { picker.launch(arrayOf("*/*")) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("انتخاب فایل کانفیگ") }
+                    ) { Text("وارد کردن فایل کانفیگ") }
+                    TextButton(
+                        onClick = {
+                            configText = ""
+                            configName = "my-config"
+                            message = "ورودی پاک شد."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("پاک کردن ورودی") }
                     Button(
                         onClick = {
                             val result = validateConfig(configText)
