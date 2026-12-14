@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
                                                 message = "کانفیگ «${profile.nameWithoutExtension}» بارگذاری شد."
                                             }
                                             .onFailure { message = "خواندن کانفیگ ناموفق بود: ${it.message}" }
+                                    }
                                 ) { Text(profile.nameWithoutExtension) }
                                 TextButton(
                                     onClick = {
