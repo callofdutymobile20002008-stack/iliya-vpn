@@ -1,6 +1,7 @@
 package com.iliya.vpn
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.content.Intent
 import android.content.ClipboardManager
 import android.net.VpnService
@@ -21,6 +22,8 @@ import org.json.JSONObject
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    // Imported profiles are stored in the app's private configs directory.
+    // Embedded profile labels take precedence over source filenames.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "نامشخص"
@@ -51,11 +54,32 @@ class MainActivity : ComponentActivity() {
                 ) { uri: Uri? ->
                     if (uri != null) {
                         runCatching {
-                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            val displayName = contentResolver.query(
+                                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                    if (index >= 0) cursor.getString(index) else null
+                                } else null
+                            }
+                            val fileName = displayName?.substringBeforeLast('.', displayName)
+                                ?.takeIf { it.isNotBlank() }
+                                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
+                                    ?.takeIf { it.isNotBlank() }
+                            val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                                 ?: error("خواندن فایل ممکن نشد")
-                        }.onSuccess {
-                            configText = it
-                            message = "فایل دریافت شد؛ برای بررسی و ذخیره، دکمهٔ پایین را بزن."
+                            fileName to content
+                        }.onSuccess { (fileName, content) ->
+                            configText = content
+                            val profileName = extractConfigDisplayName(content) ?: fileName
+                            if (!profileName.isNullOrBlank()) configName = profileName
+                            message = when {
+                                extractConfigDisplayName(content) != null ->
+                                    "فایل دریافت شد؛ نام پروفایل از داخل کانفیگ خوانده شد: «$profileName»"
+                                !fileName.isNullOrBlank() ->
+                                    "نام داخلی پروفایل پیدا نشد؛ از نام فایل به‌عنوان جایگزین استفاده شد: «$profileName»"
+                                else -> "فایل دریافت شد؛ نام پروفایل را وارد کن."
+                            }
                         }.onFailure {
                             message = "خطا در خواندن فایل: ${it.message}"
                         }
@@ -166,14 +190,84 @@ class MainActivity : ComponentActivity() {
                     HorizontalDivider()
                     Text(message, style = MaterialTheme.typography.bodyMedium)
                     Text("کانفیگ‌های ذخیره‌شده: $savedCount")
+                    configDirectory().listFiles()?.filter { it.isFile && it.extension == "txt" }?.sortedBy { it.name }
+                        ?.forEach { profile ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching { profile.readText() }
+                                            .onSuccess {
+                                                configText = it
+                                                configName = profile.nameWithoutExtension
+                                                message = "کانفیگ «${profile.nameWithoutExtension}» بارگذاری شد."
+                                            }
+                                            .onFailure { message = "خواندن کانفیگ ناموفق بود: ${it.message}" }
+                                    }
+                                ) { Text(profile.nameWithoutExtension) }
+                                TextButton(
+                                    onClick = {
+                                        runCatching { profile.delete() }
+                                            .onSuccess {
+                                                savedCount = configDirectory().listFiles()?.size ?: 0
+                                                message = if (profile.exists()) "حذف کانفیگ ناموفق بود." else "کانفیگ حذف شد."
+                                            }
+                                            .onFailure { message = "حذف کانفیگ ناموفق بود: ${it.message}" }
+                                    }
+                                ) { Text("حذف") }
+                            }
+                        }
                     Text(
-                        "تبدیل اولیه لینک‌های تکی VLESS/VMess/Trojan/SS اضافه شده، اما هنوز بیلد و اتصال واقعی تأیید نشده است. WireGuard، QR و اشتراک چندسروری هنوز آماده نیستند.",
+                        "مدیریت چند کانفیگ محلی اضافه شده است. QR، اشتراک آنلاین و آزمون اتصال واقعی هنوز در دست توسعه‌اند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
             }
         }
+    }
+
+    private fun extractConfigDisplayName(raw: String): String? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+
+        // Share links commonly store the human-readable profile name in the URI fragment.
+        text.lineSequence().map { it.trim() }.firstOrNull { line ->
+            line.startsWith("vless://", true) || line.startsWith("vmess://", true) ||
+                line.startsWith("trojan://", true) || line.startsWith("ss://", true)
+        }?.let { link ->
+            val fragment = link.substringAfter('#', "").trim()
+            if (fragment.isNotEmpty()) {
+                val decoded = Uri.decode(fragment).trim()
+                if (decoded.isNotEmpty()) return decoded
+            }
+        }
+
+        // JSON exports may carry an explicit profile label or an outbound tag.
+        if (text.startsWith("{")) {
+            runCatching {
+                val root = JSONObject(text)
+                listOf("profileName", "remarks", "remark", "name").forEach { key ->
+                    root.optString(key).trim().takeIf { it.isNotEmpty() && it != "null" }?.let { return it }
+                }
+                val outbounds = root.optJSONArray("outbounds")
+                if (outbounds != null) {
+                    for (i in 0 until outbounds.length()) {
+                        val tag = outbounds.optJSONObject(i)?.optString("tag")?.trim().orEmpty()
+                        if (tag.isNotEmpty() && !tag.equals("proxy", true) &&
+                            !tag.equals("direct", true) && !tag.equals("block", true)) return tag
+                    }
+                }
+            }
+        }
+
+        // WireGuard/text exports sometimes include a comment with the profile name.
+        Regex("(?im)^\\s*#\\s*(?:name|profile|remarks)\\s*[:=]\\s*(.+?)\\s*$")
+            .find(text)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+
+        return null
     }
 
     private fun configDirectory() = File(filesDir, "configs")

@@ -2,7 +2,7 @@ name: Build ILIYA VPN Signed APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "release/2.5.0-client-upgrade" ]
   workflow_dispatch:
 
 permissions:
@@ -116,7 +116,7 @@ jobs:
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" apksigner-report.txt
           echo "Checking package identity and version..."
           "$AAPT" dump badging "$APK" | tee badging.txt
-          grep -F "package: name='com.iliya.vpn' versionCode='12' versionName='2.4.2'" badging.txt
+          grep -F "package: name='com.iliya.vpn' versionCode='13' versionName='2.5.0'" badging.txt
           echo "Checking arm64 native libraries..."
           unzip -Z1 "$APK" | grep -E '^lib/arm64-v8a/[^/]+[.]so$'
           sha256sum "$APK"
@@ -126,8 +126,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: stable-v2.4-build${{ github.run_number }}
-          name: ILIYA VPN 2.4.2 - Verified APK - Build ${{ github.run_number }}
-          body: نسخه ۲.۴.۲؛ فایل APK پیش از انتشار از نظر ZIP، هم‌ترازی، امضای v2/v3، شناسه بسته، شماره نسخه و کتابخانه arm64 بررسی می‌شود. اتصال واقعی همچنان نیازمند آزمون روی دستگاه است.
+          name: ILIYA VPN 2.5.0 - Verified APK - Build ${{ github.run_number }}
+          body: نسخه ۲.۵.۰؛ فایل APK پیش از انتشار از نظر ZIP، هم‌ترازی، امضای v2/v3، شناسه بسته، شماره نسخه و کتابخانه arm64 بررسی می‌شود. اتصال واقعی همچنان نیازمند آزمون روی دستگاه است.
           prerelease: false
           make_latest: true
           files: app/build/outputs/apk/release/app-release.apk
