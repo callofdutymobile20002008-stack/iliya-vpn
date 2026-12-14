@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     Text(message, style = MaterialTheme.typography.bodyMedium)
                     Text("کانفیگ‌های ذخیره‌شده: $savedCount")
                     Text(
-                        "اتصال موتور sing-box در حال آزمایش است. برای اتصال مستقیم فعلاً کانفیگ کامل JSON لازم است؛ لینک‌های تکی VLESS/VMess/Trojan/SS و WireGuard هنوز به ساختار اجرایی تبدیل نمی‌شوند.",
+                        "تبدیل اولیه لینک‌های تکی VLESS/VMess/Trojan/SS اضافه شده، اما هنوز بیلد و اتصال واقعی تأیید نشده است. WireGuard، QR و اشتراک چندسروری هنوز آماده نیستند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
