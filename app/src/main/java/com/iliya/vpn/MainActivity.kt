@@ -283,9 +283,18 @@ class MainActivity : ComponentActivity() {
         if (value.startsWith("{")) {
             return try {
                 val json = JSONObject(value)
-                if (json.has("outbounds") || json.has("inbounds")) {
-                    true to "فایل JSON سازگار با ساختار sing-box/Xray (ساختار اولیه)"
-                } else false to "JSON است، اما بخش inbounds یا outbounds ندارد."
+                when {
+                    json.has("aetherCommand") ->
+                        false to "این فایل به موتور اختصاصی Aether/Psiphon وابسته است و با موتور فعلی sing-box اجرا نمی‌شود."
+                    json.optJSONArray("outbounds")?.let { it.length() > 0 && it.optJSONObject(0)?.has("protocol") == true } == true ||
+                        json.optJSONArray("inbounds")?.let { it.length() > 0 && it.optJSONObject(0)?.has("protocol") == true } == true ->
+                        false to "این فایل JSON از قالب Xray است؛ موتور فعلی sing-box آن را مستقیم اجرا نمی‌کند."
+                    json.optJSONArray("outbounds")?.let { arr ->
+                        arr.length() > 0 && (0 until arr.length()).all { arr.optJSONObject(it)?.optString("type").orEmpty().isNotBlank() }
+                    } == true ->
+                        true to "فایل JSON با قالب sing-box"
+                    else -> false to "ساختار JSON معتبر sing-box شناسایی نشد."
+                }
             } catch (_: Exception) {
                 false to "ساختار JSON معتبر نیست."
             }
