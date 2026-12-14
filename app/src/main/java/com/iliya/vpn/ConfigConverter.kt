@@ -13,8 +13,27 @@ object ConfigConverter {
         require(value.isNotEmpty()) { "لینک کانفیگ خالی است." }
         if (value.startsWith("{")) {
             val parsed = JSONObject(value)
-            require(parsed.has("outbounds")) { "فایل JSON بخش outbounds ندارد." }
-            return value
+            require(!parsed.has("aetherCommand")) {
+                "این فایل به موتور اختصاصی Aether/Psiphon وابسته است و با موتور sing-box این برنامه قابل اجرا نیست."
+            }
+            val outbounds = parsed.optJSONArray("outbounds")
+                ?: throw IllegalArgumentException("فایل JSON بخش outbounds ندارد.")
+            require(outbounds.length() > 0) { "فهرست outbounds خالی است." }
+            val first = outbounds.optJSONObject(0)
+                ?: throw IllegalArgumentException("ساختار outbound معتبر نیست.")
+            val isXray = first.has("protocol") || parsed.optJSONArray("inbounds")
+                ?.let { it.length() > 0 && it.optJSONObject(0)?.has("protocol") == true } == true
+            require(!isXray) {
+                "این فایل با قالب Xray است، نه sing-box؛ اجرای مستقیم آن با موتور فعلی ممکن نیست."
+            }
+            for (index in 0 until outbounds.length()) {
+                val outbound = outbounds.optJSONObject(index)
+                    ?: throw IllegalArgumentException("ساختار outbound شماره ${index + 1} معتبر نیست.")
+                require(outbound.optString("type").isNotBlank()) {
+                    "outbound شماره ${index + 1} نوع sing-box ندارد."
+                }
+            }
+            return parsed.toString()
         }
         val outbound = when {
             value.startsWith("vless://", true) -> vless(value)
