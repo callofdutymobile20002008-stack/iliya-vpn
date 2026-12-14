@@ -1,11 +1,14 @@
 package com.iliya.vpn
 
 import android.net.Uri
+import android.content.Intent
+import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +29,21 @@ class MainActivity : ComponentActivity() {
                 var configName by remember { mutableStateOf("my-config") }
                 var message by remember { mutableStateOf("یک لینک یا فایل کانفیگ وارد کن.") }
                 var savedCount by remember { mutableIntStateOf(configDirectory().listFiles()?.size ?: 0) }
+
+                val vpnPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    if (result.resultCode == RESULT_OK) {
+                        val serviceIntent = Intent(this@MainActivity, SingBoxVpnService::class.java).apply {
+                            action = SingBoxVpnService.ACTION_START
+                            putExtra(SingBoxVpnService.EXTRA_CONFIG, configText.trim())
+                        }
+                        ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                        message = "درخواست اتصال به موتور sing-box ارسال شد."
+                    } else {
+                        message = "مجوز VPN صادر نشد."
+                    }
+                }
 
                 val picker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
@@ -90,11 +108,41 @@ class MainActivity : ComponentActivity() {
                         enabled = configText.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("بررسی و ذخیره کانفیگ") }
+                    Button(
+                        onClick = {
+                            if (!configText.trim().startsWith("{")) {
+                                message = "برای اتصال مستقیم، فعلاً باید کانفیگ کامل JSON سازگار با sing-box وارد کنی؛ لینک‌های تکی هنوز به JSON تبدیل نمی‌شوند."
+                            } else {
+                                val permissionIntent = VpnService.prepare(this@MainActivity)
+                                if (permissionIntent != null) {
+                                    vpnPermissionLauncher.launch(permissionIntent)
+                                } else {
+                                    val serviceIntent = Intent(this@MainActivity, SingBoxVpnService::class.java).apply {
+                                        action = SingBoxVpnService.ACTION_START
+                                        putExtra(SingBoxVpnService.EXTRA_CONFIG, configText.trim())
+                                    }
+                                    ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                                    message = "درخواست اتصال به موتور sing-box ارسال شد."
+                                }
+                            }
+                        },
+                        enabled = configText.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("اتصال VPN") }
+                    OutlinedButton(
+                        onClick = {
+                            startService(Intent(this@MainActivity, SingBoxVpnService::class.java).apply {
+                                action = SingBoxVpnService.ACTION_STOP
+                            })
+                            message = "درخواست قطع اتصال ارسال شد."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("قطع اتصال") }
                     HorizontalDivider()
                     Text(message, style = MaterialTheme.typography.bodyMedium)
                     Text("کانفیگ‌های ذخیره‌شده: $savedCount")
                     Text(
-                        "توجه: این نسخه فقط واردکردن، تشخیص و ذخیرهٔ کانفیگ را انجام می‌دهد؛ موتور اتصال هنوز در حال ادغام است و اتصال واقعی فعال نیست.",
+                        "اتصال موتور sing-box در حال آزمایش است. برای اتصال مستقیم فعلاً کانفیگ کامل JSON لازم است؛ لینک‌های تکی VLESS/VMess/Trojan/SS و WireGuard هنوز به ساختار اجرایی تبدیل نمی‌شوند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
