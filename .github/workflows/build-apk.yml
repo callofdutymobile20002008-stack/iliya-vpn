@@ -50,17 +50,16 @@ jobs:
           echo "$PWD/kotlinc/bin" >> "$GITHUB_PATH"
           echo "KOTLIN_HOME=$PWD/kotlinc" >> "$GITHUB_ENV"
 
-      - name: Install SagerNet gomobile tools
-        run: |
-          go install -v github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
-          go install -v github.com/sagernet/gomobile/cmd/gobind@v0.1.13
-          test -x "$(go env GOPATH)/bin/gomobile"
-          test -x "$(go env GOPATH)/bin/gobind"
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-
-      - name: Build official arm64 libbox AAR
+      - name: Build official arm64 libbox AAR with sing-ffi
         working-directory: sing-box-source
-        run: go run ./cmd/internal/build_libbox -target android -platform android/arm64
+        run: |
+          mkdir -p build/ffi
+          go tool sing-ffi build experimental/libbox/ffi.json \
+            --platform android \
+            --target arm64 \
+            --set "VERSION=$(go run ./cmd/internal/read_tag)" \
+            --set "OUT=$(pwd)/build/ffi"
+          test -s build/ffi/libbox.aar
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           GOTOOLCHAIN: local
