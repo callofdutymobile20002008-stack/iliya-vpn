@@ -12,9 +12,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        // Try the mirror before the rate-limited Maven Central endpoint.
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
+        // Official JitPack distribution for the sing-box Android libbox AAR.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

@@ -10,10 +10,11 @@ android {
 
     defaultConfig {
         applicationId = "com.iliya.vpn"
-        minSdk = 23
+        // sing-box libbox Android bindings target API 24+.
+        minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.2"
+        versionCode = 8
+        versionName = "2.3"
     }
 
     signingConfigs {
@@ -46,4 +47,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+
+    // sing-box native engine bindings. The VPN service/platform bridge is the next integration stage.
+    implementation("com.github.singbox-android:libbox:1.14.7")
 }
