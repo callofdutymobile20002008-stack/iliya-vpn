@@ -132,21 +132,24 @@ class MainActivity : ComponentActivity() {
                     ) { Text("بررسی و ذخیره کانفیگ") }
                     Button(
                         onClick = {
-                            if (!configText.trim().startsWith("{")) {
-                                message = "برای اتصال مستقیم، فعلاً باید کانفیگ کامل JSON سازگار با sing-box وارد کنی؛ لینک‌های تکی هنوز به JSON تبدیل نمی‌شوند."
-                            } else {
-                                val permissionIntent = VpnService.prepare(this@MainActivity)
-                                if (permissionIntent != null) {
-                                    vpnPermissionLauncher.launch(permissionIntent)
-                                } else {
-                                    val serviceIntent = Intent(this@MainActivity, SingBoxVpnService::class.java).apply {
-                                        action = SingBoxVpnService.ACTION_START
-                                        putExtra(SingBoxVpnService.EXTRA_CONFIG, configText.trim())
+                            runCatching { ConfigConverter.convert(configText) }
+                                .onSuccess { singBoxConfig ->
+                                    configText = singBoxConfig
+                                    val permissionIntent = VpnService.prepare(this@MainActivity)
+                                    if (permissionIntent != null) {
+                                        vpnPermissionLauncher.launch(permissionIntent)
+                                    } else {
+                                        val serviceIntent = Intent(this@MainActivity, SingBoxVpnService::class.java).apply {
+                                            action = SingBoxVpnService.ACTION_START
+                                            putExtra(SingBoxVpnService.EXTRA_CONFIG, singBoxConfig)
+                                        }
+                                        ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                                        message = "کانفیگ تبدیل شد؛ درخواست اتصال ارسال شد."
                                     }
-                                    ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
-                                    message = "درخواست اتصال به موتور sing-box ارسال شد."
                                 }
-                            }
+                                .onFailure { error ->
+                                    message = "تبدیل کانفیگ ناموفق بود: ${error.message}"
+                                }
                         },
                         enabled = configText.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
