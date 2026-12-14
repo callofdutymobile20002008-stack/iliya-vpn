@@ -55,8 +55,8 @@ jobs:
         run: |
           mkdir -p build/ffi
           go tool sing-ffi build experimental/libbox/ffi.json \
-            --platform android \
-            --target arm64 \
+            --platform android-main \
+            --target android/arm64 \
             --set "VERSION=$(go run ./cmd/internal/read_tag)" \
             --set "OUT=$(pwd)/build/ffi"
           test -s build/ffi/libbox.aar
