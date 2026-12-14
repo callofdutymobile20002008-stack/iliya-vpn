@@ -51,5 +51,5 @@ dependencies {
     implementation("androidx.compose.ui:ui")
 
     // sing-box native engine bindings. The VPN service/platform bridge is the next integration stage.
-    implementation("com.github.singbox-android:libbox:1.14.7")
+    implementation(files("libs/libbox.aar"))
 }
