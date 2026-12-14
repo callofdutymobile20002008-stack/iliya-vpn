@@ -166,8 +166,36 @@ class MainActivity : ComponentActivity() {
                     HorizontalDivider()
                     Text(message, style = MaterialTheme.typography.bodyMedium)
                     Text("کانفیگ‌های ذخیره‌شده: $savedCount")
+                    configDirectory().listFiles()?.filter { it.isFile && it.extension == "txt" }?.sortedBy { it.name }
+                        ?.forEach { profile ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching { profile.readText() }
+                                            .onSuccess {
+                                                configText = it
+                                                configName = profile.nameWithoutExtension
+                                                message = "کانفیگ «${profile.nameWithoutExtension}» بارگذاری شد."
+                                            }
+                                            .onFailure { message = "خواندن کانفیگ ناموفق بود: ${it.message}" }
+                                ) { Text(profile.nameWithoutExtension) }
+                                TextButton(
+                                    onClick = {
+                                        runCatching { profile.delete() }
+                                            .onSuccess {
+                                                savedCount = configDirectory().listFiles()?.size ?: 0
+                                                message = if (profile.exists()) "حذف کانفیگ ناموفق بود." else "کانفیگ حذف شد."
+                                            }
+                                            .onFailure { message = "حذف کانفیگ ناموفق بود: ${it.message}" }
+                                    }
+                                ) { Text("حذف") }
+                            }
+                        }
                     Text(
-                        "تبدیل اولیه لینک‌های تکی VLESS/VMess/Trojan/SS اضافه شده، اما هنوز بیلد و اتصال واقعی تأیید نشده است. WireGuard، QR و اشتراک چندسروری هنوز آماده نیستند.",
+                        "مدیریت چند کانفیگ محلی اضافه شده است. QR، اشتراک آنلاین و آزمون اتصال واقعی هنوز در دست توسعه‌اند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
