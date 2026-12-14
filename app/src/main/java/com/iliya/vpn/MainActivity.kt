@@ -1,6 +1,7 @@
 package com.iliya.vpn
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.content.Intent
 import android.content.ClipboardManager
 import android.net.VpnService
@@ -51,11 +52,29 @@ class MainActivity : ComponentActivity() {
                 ) { uri: Uri? ->
                     if (uri != null) {
                         runCatching {
-                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            val displayName = contentResolver.query(
+                                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                    if (index >= 0) cursor.getString(index) else null
+                                } else null
+                            }
+                            val fileName = displayName?.substringBeforeLast('.', displayName)
+                                ?.takeIf { it.isNotBlank() }
+                                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
+                                    ?.takeIf { it.isNotBlank() }
+                            val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                                 ?: error("خواندن فایل ممکن نشد")
-                        }.onSuccess {
-                            configText = it
-                            message = "فایل دریافت شد؛ برای بررسی و ذخیره، دکمهٔ پایین را بزن."
+                            fileName to content
+                        }.onSuccess { (fileName, content) ->
+                            configText = content
+                            if (!fileName.isNullOrBlank()) configName = fileName
+                            message = if (!fileName.isNullOrBlank()) {
+                                "فایل «$fileName» دریافت شد؛ نام آن هم خودکار ثبت شد."
+                            } else {
+                                "فایل دریافت شد؛ نامش را وارد کن و برای ذخیره اقدام کن."
+                            }
                         }.onFailure {
                             message = "خطا در خواندن فایل: ${it.message}"
                         }
