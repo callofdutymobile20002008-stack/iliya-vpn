@@ -13,13 +13,16 @@ android {
         // sing-box libbox Android bindings target API 24+.
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "2.4.1"
+        versionCode = 12
+        versionName = "2.4.2"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
         create("release") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
             storeFile = if (keystorePath.isNullOrBlank()) null else file(keystorePath)
             storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
