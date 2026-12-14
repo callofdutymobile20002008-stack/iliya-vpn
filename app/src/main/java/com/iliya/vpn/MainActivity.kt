@@ -22,6 +22,7 @@ import org.json.JSONObject
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    // Imported profiles are stored in the app's private configs directory.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "نامشخص"
