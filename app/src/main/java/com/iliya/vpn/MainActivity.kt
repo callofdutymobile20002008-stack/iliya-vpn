@@ -19,6 +19,7 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "نامشخص"
         setContent {
             MaterialTheme {
                 var configText by remember { mutableStateOf("") }
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text("ILIYA VPN", style = MaterialTheme.typography.headlineMedium)
-                    Text("مدیریت کانفیگ‌ها • نسخه ۲.۲", style = MaterialTheme.typography.titleMedium)
+                    Text("مدیریت کانفیگ‌ها • نسخه $appVersion", style = MaterialTheme.typography.titleMedium)
                     Text("فرمت‌های پشتیبانی‌شده: VLESS، VMess، Trojan، Shadowsocks، JSON و WireGuard")
                     OutlinedTextField(
                         value = configName,
