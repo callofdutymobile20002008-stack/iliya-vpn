@@ -70,11 +70,14 @@ class MainActivity : ComponentActivity() {
                             fileName to content
                         }.onSuccess { (fileName, content) ->
                             configText = content
-                            if (!fileName.isNullOrBlank()) configName = fileName
-                            message = if (!fileName.isNullOrBlank()) {
-                                "فایل «$fileName» دریافت شد؛ نام آن هم خودکار ثبت شد."
-                            } else {
-                                "فایل دریافت شد؛ نامش را وارد کن و برای ذخیره اقدام کن."
+                            val profileName = extractConfigDisplayName(content) ?: fileName
+                            if (!profileName.isNullOrBlank()) configName = profileName
+                            message = when {
+                                extractConfigDisplayName(content) != null ->
+                                    "فایل دریافت شد؛ نام پروفایل از داخل کانفیگ خوانده شد: «$profileName»"
+                                !fileName.isNullOrBlank() ->
+                                    "نام داخلی پروفایل پیدا نشد؛ از نام فایل به‌عنوان جایگزین استفاده شد: «$profileName»"
+                                else -> "فایل دریافت شد؛ نام پروفایل را وارد کن."
                             }
                         }.onFailure {
                             message = "خطا در خواندن فایل: ${it.message}"
@@ -225,7 +228,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun configDirectory() = File(filesDir, "configs")
+    private fun extractConfigDisplayName(raw: String): String? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+
+        // Share links commonly store the human-readable profile name in the URI fragment.
+        text.lineSequence().map { it.trim() }.firstOrNull { line ->
+            line.startsWith("vless://", true) || line.startsWith("vmess://", true) ||
+                line.startsWith("trojan://", true) || line.startsWith("ss://", true)
+        }?.let { link ->
+            val fragment = link.substringAfter('#', "").trim()
+            if (fragment.isNotEmpty()) {
+                val decoded = Uri.decode(fragment).trim()
+                if (decoded.isNotEmpty()) return decoded
+            }
+        }
+
+        // JSON exports may carry an explicit profile label or an outbound tag.
+        if (text.startsWith("{")) {
+            runCatching {
+                val root = JSONObject(text)
+                listOf("profileName", "remarks", "remark", "name").forEach { key ->
+                    root.optString(key).trim().takeIf { it.isNotEmpty() && it != "null" }?.let { return it }
+                }
+                val outbounds = root.optJSONArray("outbounds")
+                if (outbounds != null) {
+                    for (i in 0 until outbounds.length()) {
+                        val tag = outbounds.optJSONObject(i)?.optString("tag")?.trim().orEmpty()
+                        if (tag.isNotEmpty() && !tag.equals("proxy", true) &&
+                            !tag.equals("direct", true) && !tag.equals("block", true)) return tag
+                    }
+                }
+            }
+        }
+
+        // WireGuard/text exports sometimes include a comment with the profile name.
+        Regex("(?im)^\\s*#\\s*(?:name|profile|remarks)\\s*[:=]\\s*(.+?)\\s*$")
+            .find(text)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+
+        return null
+    }
+
+    private fun configDirectory() = File(filesDir, "configs")    private fun configDirectory() = File(filesDir, "configs")
 
     private fun validateConfig(raw: String): Pair<Boolean, String> {
         val value = raw.trim()
