@@ -111,7 +111,7 @@ jobs:
           "$ZIPALIGN" -c -P 16 -v 4 "$APK"
           echo "Checking APK signatures..."
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner-report.txt
-          grep -q "Verified using v1 scheme: true" apksigner-report.txt
+          # V1/JAR signing is optional for modern Android; require APK Signature Schemes v2 and v3.
           grep -q "Verified using v2 scheme: true" apksigner-report.txt
           grep -q "Verified using v3 scheme: true" apksigner-report.txt
           echo "Checking package identity and version..."
@@ -127,7 +127,7 @@ jobs:
         with:
           tag_name: stable-v2.4-build${{ github.run_number }}
           name: ILIYA VPN 2.4.2 - Verified APK - Build ${{ github.run_number }}
-          body: نسخه ۲.۴.۲؛ فایل APK پیش از انتشار از نظر ZIP، هم‌ترازی، امضای v1/v2/v3، شناسه بسته، شماره نسخه و کتابخانه arm64 بررسی می‌شود. اتصال واقعی همچنان نیازمند آزمون روی دستگاه است.
+          body: نسخه ۲.۴.۲؛ فایل APK پیش از انتشار از نظر ZIP، هم‌ترازی، امضای v2/v3، شناسه بسته، شماره نسخه و کتابخانه arm64 بررسی می‌شود. اتصال واقعی همچنان نیازمند آزمون روی دستگاه است.
           prerelease: false
           make_latest: true
           files: app/build/outputs/apk/release/app-release.apk
