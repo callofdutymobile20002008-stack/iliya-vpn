@@ -61,9 +61,9 @@ jobs:
       - name: Publish direct APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: stable-v2.3-build${{ github.run_number }}
-          name: ILIYA VPN 2.3 (sing-box Engine Foundation) - Build ${{ github.run_number }}
-          body: نسخه ۲.۳؛ وابستگی رسمی هسته sing-box اضافه شده است. اتصال واقعی پس از تکمیل سرویس Android VPN و پل TUN فعال خواهد شد.
+          tag_name: stable-v2.4-build${{ github.run_number }}
+          name: ILIYA VPN 2.4.0 (VPN Service Integration) - Build ${{ github.run_number }}
+          body: نسخه ۲.۴.۰ آزمایشی؛ سرویس VPN اندروید و پل TUN با libbox اضافه شده‌اند. اتصال مستقیم فعلاً برای کانفیگ کامل JSON سازگار با sing-box است و نیاز به آزمون روی دستگاه دارد.
           prerelease: false
           make_latest: true
           files: app/build/outputs/apk/release/app-release.apk
