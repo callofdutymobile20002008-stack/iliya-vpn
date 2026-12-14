@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 9
         versionName = "2.3.1"
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
@@ -34,11 +35,6 @@ android {
         }
     }
 
-    // Package only the 64-bit ARM native engine used by modern Android phones.
-    // This avoids bundling unused x86 and 32-bit native libraries.
-    defaultConfig {
-        ndk { abiFilters += listOf("arm64-v8a") }
-    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
