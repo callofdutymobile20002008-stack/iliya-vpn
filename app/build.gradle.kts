@@ -13,8 +13,8 @@ android {
         // sing-box libbox Android bindings target API 24+.
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.3"
+        versionCode = 9
+        versionName = "2.3.1"
     }
 
     signingConfigs {
@@ -32,6 +32,12 @@ android {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
+    }
+
+    // Package only the 64-bit ARM native engine used by modern Android phones.
+    // This avoids bundling unused x86 and 32-bit native libraries.
+    defaultConfig {
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     compileOptions {
